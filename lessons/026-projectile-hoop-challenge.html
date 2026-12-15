@@ -1,0 +1,399 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Projectile hoop challenge — Advanced Canvas Game 026 | DiscoveryVIP</title><meta name="description" content="Tune a ballistic trajectory and accept only a descending hoop entry."><link rel="canonical" href="https://discoveryvip.com/advanced-canvas-arcade/lessons/026-projectile-hoop-challenge.html"><link rel="stylesheet" href="../assets/style.css"></head><body><header class="site-header"><a class="brand" href="https://discoveryvip.com/">Discovery<span>VIP</span></a><nav aria-label="Main navigation"><a href="https://discoveryvip.com/guides.php">All guides</a><a href="../">Advanced workshop</a><a href="../library.html">50 game lessons</a><a href="../help.html">Help</a></nav></header><main class="handbook"><p class="eyebrow">GAME 026 · Physics challenges</p><h1>Projectile hoop challenge</h1><p class="lead">Tune a ballistic trajectory and accept only a descending hoop entry.</p><div class="actions"><a class="button primary" href="../#project-026">Play & edit this game</a><a class="button" href="../downloads/026-projectile-hoop-challenge.zip" download>Download complete project</a></div><h2>Discover: the mission</h2><p>Aim with Left/Right, change power with Up/Down, then Fire. A downward pass through the hoop scores. Special resets the shot. Three stages share the physical contract.</p><p>There are three starting stages. Practice stage lets you inspect any stage for learning; Next stage is enabled after clearing the current stage. Timed scenes start paused. The source uses five shared game-family engines with a distinct mode for each project; these are explained mechanical variations rather than fifty unrelated codebases.</p><h2>Controls</h2><ul><li><strong>Aim left / paddle left</strong> submits the <code>left</code> action.</li><li><strong>Aim right / paddle right</strong> submits the <code>right</code> action.</li><li><strong>More power / tilt up</strong> submits the <code>up</code> action.</li><li><strong>Less power / tilt down</strong> submits the <code>down</code> action.</li><li><strong>Launch</strong> submits the <code>fire</code> action.</li><li><strong>Reset shot</strong> submits the <code>special</code> action.</li></ul><p>Focus the canvas for keyboard input: arrows/WASD move or select, Space activates the primary action (Jump for platformers), and E performs a secondary action where supplied. Timed movement can be held. Arena clicks aim; strategy clicks select cells. Pause, Restart stage and the Practice stage picker are separate from source-editor Run preview.</p><h2>Predict</h2><p>Before playing, choose a legal and illegal action and write their expected effect. Then predict one change to a speed, cost, range, collision rule or AI decision. State which behavior should remain unchanged.</p><h2>Understand the system</h2><p>Gravity changes vertical speed continuously. The hoop requires an entry window and a descending velocity to distinguish a made shot from an upward crossing.</p><p>The reusable engine owns state and rules. The browser adapter supplies input, animation, rendering and pause. Source includes the engine so the editor and standalone export can run without packages. Only the selected family and mode execute.</p><h3>Reference line 4</h3><pre><code>const CONFIG={</code></pre><p>Selects the game family, mechanic and deterministic seed. The mode activates real rule branches in the shared engine; it is not a cosmetic label.</p><h3>Reference line 45</h3><pre><code>if(config.family===&#x27;physics&#x27;){</code></pre><p>Creates or updates the real state for this family. Find the mode-specific rule below it.</p><h3>Reference line 151</h3><pre><code>if(a===&#x27;special&#x27;&amp;&amp;[&#x27;bowling&#x27;,&#x27;golf&#x27;,&#x27;pool&#x27;,&#x27;hoop&#x27;].includes(config.mode)){s.ball={x:65,y:config.mode===&#x27;hoop&#x27;?230:160,vx:0,vy:0,r:9};s.launched=false;}</code></pre><p>Gravity changes vertical speed continuously. The hoop requires an entry window and a descending velocity to distinguish a made shot from an upward crossing.</p><h3>Reference line 240</h3><pre><code>if([&#x27;hoop&#x27;,&#x27;pinball&#x27;,&#x27;pachinko&#x27;].includes(config.mode))b.vy+=config.mode===&#x27;hoop&#x27;?(220+s.level*20)*dt:180*dt;</code></pre><p>Gravity changes vertical speed continuously. The hoop requires an entry window and a descending velocity to distinguish a made shot from an upward crossing.</p><h3>Reference line 195</h3><pre><code>function step(dt){</code></pre><p>Advances the model using seconds. The controller applies fixed substeps and rendering reads the resulting state.</p><h3>Reference line 287</h3><pre><code>function draw(ctx){</code></pre><p>Renders actual world state into Canvas 2D. Drawing does not create gameplay outcomes by itself.</p><h3>Reference line 356</h3><pre><code>function advance(seconds){</code></pre><p>Runs the same engine step function in a bounded loop for animation and reproducible tests.</p><h2>Complete commented JavaScript</h2><p>Use browser search within this source for <code>config.mode==='hoop'</code> to locate this game’s specific rule. Shared geometry and AI algorithms are also included.</p><pre><code>// Tune a ballistic trajectory and accept only a descending hoop entry.
+// Gravity changes vertical speed continuously. The hoop requires an entry window and a descending velocity to distinguish a made shot from an upward crossing.
+// This project embeds the shared engine so exports and the editor are self-contained.
+const CONFIG={
+  &quot;title&quot;: &quot;Projectile hoop challenge&quot;,
+  &quot;family&quot;: &quot;physics&quot;,
+  &quot;mode&quot;: &quot;hoop&quot;,
+  &quot;seed&quot;: 20261657,
+  &quot;tip&quot;: &quot;Aim with Left/Right, change power with Up/Down, then Fire. A downward pass through the hoop scores. Special resets the shot. Three stages share the physical contract.&quot;
+};
+
+/* Advanced Canvas Arcade: shared engine, with five readable game families.
+   All positions use logical pixels. dt is seconds. No external assets or network. */
+function makeArcade(config){
+ const clamp=(v,a,b)=&gt;Math.min(b,Math.max(a,v));
+ const distance=(a,b)=&gt;Math.hypot(a.x-b.x,a.y-b.y);
+ const overlap=(a,b)=&gt;a.x&lt;b.x+b.w&amp;&amp;a.x+a.w&gt;b.x&amp;&amp;a.y&lt;b.y+b.h&amp;&amp;a.y+a.h&gt;b.y;
+ function rng(seed){let n=seed&gt;&gt;&gt;0;return ()=&gt;{n=(1664525*n+1013904223)&gt;&gt;&gt;0;return n/4294967296;};}
+ function neighbors(i,w,h){const r=Math.floor(i/w),c=i%w;return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([y,x])=&gt;x&gt;=0&amp;&amp;x&lt;w&amp;&amp;y&gt;=0&amp;&amp;y&lt;h).map(([y,x])=&gt;y*w+x);}
+ function shortest(cells,w,h,start,goal){
+  const dist=Array(w*h).fill(Infinity),parent=Array(w*h).fill(-1),todo=new Set(cells.map((_,i)=&gt;i).filter(i=&gt;cells[i]&gt;0));dist[start]=0;
+  while(todo.size){let u=-1;for(const i of todo)if(u&lt;0||dist[i]&lt;dist[u])u=i;if(!Number.isFinite(dist[u]))break;todo.delete(u);if(u===goal)break;for(const v of neighbors(u,w,h)){if(!todo.has(v))continue;const next=dist[u]+cells[v];if(next&lt;dist[v]){dist[v]=next;parent[v]=u;}}}
+  const path=[];if(Number.isFinite(dist[goal]))for(let i=goal;i!==-1;i=parent[i])path.unshift(i);return {cost:dist[goal],path};
+ }
+ const colors={ink:&#x27;#173c35&#x27;,green:&#x27;#287653&#x27;,gold:&#x27;#edbf58&#x27;,pink:&#x27;#bd5b70&#x27;,blue:&#x27;#4d7cab&#x27;,paper:&#x27;#edf4ee&#x27;,white:&#x27;#fff&#x27;};
+ let state,keys={};
+ function create(level=0){
+  const random=rng(config.seed+level*97),s={family:config.family,mode:config.mode,level,time:0,score:0,phase:&#x27;playing&#x27;,hp:7,cooldown:0,note:config.tip,events:[],selected:0};
+  if(config.family===&#x27;arena&#x27;){
+   Object.assign(s,{player:{x:45,y:160,r:12,angle:0},bullets:[],enemies:[],mines:[],field:0,shield:0,energy:100,dash:0,escort:{x:35,y:280,hp:5},cores:0});
+   s.walls=[{x:180,y:55,w:30,h:75},{x:285,y:205,w:30,h:70}];
+   for(let i=0;i&lt;level+2;i++)s.enemies.push({x:300+i*55,y:80+i*70,hp:config.mode===&#x27;boss&#x27;?3+level:2,r:15,cooldown:1+i*.2,kind:i%2?&#x27;chaser&#x27;:&#x27;turret&#x27;});
+   if(config.mode===&#x27;boss&#x27;)s.enemies=[{x:390,y:160,hp:8+level*3,r:28,cooldown:1,kind:&#x27;boss&#x27;}];
+  }
+  if(config.family===&#x27;platform&#x27;){
+   Object.assign(s,{player:{x:25,y:240,w:22,h:30,vx:0,vy:0},grounded:false,jumps:0,dash:0,gravity:1,checkpoint:25,coins:0,collected:[],camera:0,grapple:false});
+   s.platforms=[{x:0,y:280,w:135,h:30},{x:175,y:280,w:160,h:30},{x:375,y:280,w:170,h:30},{x:585,y:280,w:175,h:30},{x:800,y:280,w:160,h:30},{x:105,y:210,w:95,h:15},{x:300,y:210,w:100,h:15},{x:520,y:205,w:100,h:15},{x:720,y:195,w:95,h:15},{x:0,y:5,w:960,h:15,ceiling:true}];
+   if(level&gt;0)s.platforms.filter(b=&gt;b.y===280&amp;&amp;b.x&gt;0).forEach(b=&gt;b.w-=level*8);
+   s.coinsAt=[{x:110,y:185},{x:310,y:180},{x:525,y:175},{x:735,y:165}];
+   s.hazards=[{x:455,y:264,w:25,h:16},{x:855,y:264,w:25,h:16}];
+   if(level&gt;0)s.hazards.push({x:650,y:264,w:20+level*5,h:16});
+   if(config.mode===&#x27;moving&#x27;)s.platforms.push({x:335,y:235,w:45,h:12,moving:true});
+   if(config.mode===&#x27;oneway&#x27;)s.platforms.push({x:430,y:165,w:140,h:12,oneway:true});
+  }
+  if(config.family===&#x27;physics&#x27;){
+   Object.assign(s,{ball:{x:65,y:230,vx:0,vy:0,r:9},angle:40,power:230,launched:false,lives:5,shots:0,paddle:240,objects:[],hits:0,lastAngle:Math.PI,orbit:0,charge:0});
+   if([&#x27;golf&#x27;,&#x27;pool&#x27;,&#x27;hockey&#x27;,&#x27;bowling&#x27;].includes(config.mode)){s.ball.y=160;s.angle=0;s.power=230;}
+   if(config.mode===&#x27;breakout&#x27;){s.ball={x:240,y:230,vx:0,vy:0,r:8};s.angle=75;for(let y=0;y&lt;3;y++)for(let x=0;x&lt;6;x++)s.objects.push({x:38+x*68,y:35+y*25,w:58,h:17,hp:1+(level&gt;0&amp;&amp;y===0?1:0)});}
+   if([&#x27;pinball&#x27;,&#x27;pachinko&#x27;].includes(config.mode)){s.ball.x=240;s.ball.y=25;s.angle=-75;for(let i=0;i&lt;7;i++)s.objects.push({x:70+i%4*105+(i&gt;=4?45:0)+level*4,y:90+Math.floor(i/4)*90,r:17,cooldown:0});}
+   if(config.mode===&#x27;pool&#x27;)s.objects=Array.from({length:level+1},(_,i)=&gt;({x:285+i*28,y:160+i*24,vx:0,vy:0,r:13,pocket:false}));
+   if(config.mode===&#x27;orbit&#x27;){s.ball={x:100,y:160,vx:0,vy:-100,r:9};s.launched=true;}
+   if(config.mode===&#x27;tilt&#x27;){s.ball={x:45,y:45,vx:0,vy:0,r:9};s.launched=true;s.objects=[{x:110,y:0,w:18,h:205},{x:230,y:105,w:18,h:215},{x:350,y:0,w:18,h:205}];}
+   if(config.mode===&#x27;bowling&#x27;)for(let row=0;row&lt;3;row++)for(let i=0;i&lt;=row;i++)s.objects.push({x:340+row*24,y:160+(i-row/2)*30,vx:0,vy:0,r:11,hit:false});
+  }
+  if(config.family===&#x27;puzzle&#x27;){
+   Object.assign(s,{w:8,h:6,player:{x:1,y:1},boxes:[],goals:[],tokens:[],walls:[],ice:[],portals:[],conveyors:[],key:false,doorOpen:false,bridge:false,rotation:0,wired:[],moves:0,exit:{x:6,y:4}});
+   for(let y=0;y&lt;6;y++)for(let x=0;x&lt;8;x++)if(x===0||y===0||x===7||y===5)s.walls.push({x,y});
+   if(config.mode===&#x27;sokoban&#x27;){s.player={x:1,y:4};s.boxes=[{x:3,y:4,color:0}];s.goals=[{x:5,y:4,color:0}];}
+   if(config.mode===&#x27;keys&#x27;){s.tokens=[{x:2,y:1}];s.door={x:6,y:3};}
+   if(config.mode===&#x27;portals&#x27;){s.portals=[{x:2,y:1},{x:5,y:4}];s.tokens=[{x:5,y:2},{x:2,y:3}];}
+   if(config.mode===&#x27;ice&#x27;){s.ice=[{x:2,y:1},{x:3,y:1},{x:4,y:1},{x:4,y:2}];s.tokens=[{x:5,y:1}];}
+   if(config.mode===&#x27;conveyor&#x27;){s.conveyors=[{x:2,y:1,dx:1,dy:0},{x:3,y:1,dx:0,dy:1}];s.tokens=[{x:3,y:2},{x:5,y:3}];}
+   if(config.mode===&#x27;switch&#x27;){s.switch={x:2,y:1};s.door={x:5,y:4};}
+   if(config.mode===&#x27;colors&#x27;){s.boxes=[{x:3,y:2,color:0},{x:4,y:4,color:1}];s.goals=[{x:5,y:2,color:0},{x:5,y:4,color:1}];}
+   if(config.mode===&#x27;mirror&#x27;){s.player={x:1,y:4};const x=level===2?2:3;s.mirrors=[{x,y:4,slash:level===1},{x,y:2,slash:true},{x:5,y:2,slash:false}];s.sensor={x:5,y:1};s.beam=[];}
+   if(config.mode===&#x27;circuit&#x27;)s.wired=[9];
+   if(config.mode===&#x27;bridge&#x27;){s.boxes=[{x:2,y:1,color:0}];s.water={x:3+level,y:1};}
+   if(level===1&amp;&amp;config.mode!==&#x27;mirror&#x27;)s.walls.push({x:3,y:3});if(level===2&amp;&amp;config.mode!==&#x27;mirror&#x27;)s.walls.push({x:4,y:3});
+  }
+  if(config.family===&#x27;strategy&#x27;){
+   Object.assign(s,{w:7,h:6,cursor:0,turn:1,coins:90,grid:[],towers:[],enemies:[],projectiles:[],wave:0,spawn:0,lives:5,hits:0,attempts:0,cost:0,path:[0],belts:{},ore:{x:0,y:0,progress:0},step:0,generation:0,stability:0,hitSteps:[],misses:0});
+   if(config.mode===&#x27;tower&#x27;){s.spawn=4+level*2;s.route=[{x:15,y:150},{x:160,y:150},{x:160,y:260},{x:330,y:260},{x:330,y:70},{x:465,y:70}];}
+   if(config.mode===&#x27;harvest&#x27;){s.worker={x:40,y:250,load:0};s.deposit=0;s.wood=0;s.harvestTimer=0;}
+   if(config.mode===&#x27;flood&#x27;){s.w=8;s.h=6;s.grid=Array.from({length:48},(_,i)=&gt;Math.floor(i%8/2));s.color=1;s.moves=0;}
+   if(config.mode===&#x27;life&#x27;){s.w=7;s.h=6;s.grid=Array(42).fill(0);for(const i of [8+level,9+level,15+level])s.grid[i]=1;}
+   if(config.mode===&#x27;four&#x27;){s.grid=Array(42).fill(0);s.cursor=3;for(let n=0;n&lt;level;n++){drop(s.grid,3+n,2);drop(s.grid,2-n,1);}}
+   if(config.mode===&#x27;reversi&#x27;){s.w=6;s.h=6;s.grid=Array(36).fill(0);s.grid[14]=s.grid[21]=1;s.grid[15]=s.grid[20]=2;}
+   if(config.mode===&#x27;fleet&#x27;){s.w=5;s.h=5;s.grid=Array(25).fill(0);s.ships=level===0?[1,2,11,16,21]:level===1?[5,6,12,17,22]:[2,7,12,20,21];}
+   if(config.mode===&#x27;route&#x27;){s.w=7;s.h=6;s.grid=Array.from({length:42},()=&gt;1+Math.floor(random()*3));s.grid[0]=1;s.optimal=shortest(s.grid,7,6,0,41).cost;s.cost=0;}
+   if(config.mode===&#x27;factory&#x27;){s.w=7;s.h=6;s.goal={x:6,y:5-level};}
+   if(config.mode===&#x27;rhythm&#x27;){s.pattern=[[0,3,6,10,14],[1,4,7,9,13],[0,2,5,8,11,15]][level];s.beat=-1;s.hitSteps=[];s.duration=.5-level*.08;}
+  }
+  return s;
+ }
+ function clear(s){s.phase=&#x27;cleared&#x27;;s.note=&#x27;Stage cleared. Choose Next stage.&#x27;;if(s.level===2){s.phase=&#x27;won&#x27;;s.note=&#x27;All three stages complete.&#x27;;}}
+ function hurt(s,amount=1){if(s.cooldown&lt;=0){s.hp-=amount;s.cooldown=.7;if(s.hp&lt;=0){s.phase=&#x27;lost&#x27;;s.note=&#x27;Out of health. Restart this stage.&#x27;;}}}
+ function moveGrid(s,dx,dy){
+  const blocked=(x,y)=&gt;s.walls.some(p=&gt;p.x===x&amp;&amp;p.y===y)||(s.door&amp;&amp;!s.doorOpen&amp;&amp;s.door.x===x&amp;&amp;s.door.y===y)||(s.water&amp;&amp;!s.bridge&amp;&amp;s.water.x===x&amp;&amp;s.water.y===y);
+  let x=s.player.x+dx,y=s.player.y+dy;if(x&lt;0||x&gt;=s.w||y&lt;0||y&gt;=s.h||s.walls.some(p=&gt;p.x===x&amp;&amp;p.y===y))return;
+  if(s.door&amp;&amp;s.door.x===x&amp;&amp;s.door.y===y){if(!s.key&amp;&amp;config.mode===&#x27;keys&#x27;)return;if(config.mode===&#x27;keys&#x27;)s.doorOpen=true;if(!s.doorOpen)return;}
+  const box=s.boxes.find(b=&gt;b.x===x&amp;&amp;b.y===y);
+  if(box){const bx=x+dx,by=y+dy;if(s.walls.some(p=&gt;p.x===bx&amp;&amp;p.y===by)||s.boxes.some(b=&gt;b.x===bx&amp;&amp;b.y===by))return;if(s.water&amp;&amp;bx===s.water.x&amp;&amp;by===s.water.y){s.bridge=true;s.boxes=s.boxes.filter(b=&gt;b!==box);}else{if(blocked(bx,by))return;box.x=bx;box.y=by;}}
+  if(s.water&amp;&amp;!s.bridge&amp;&amp;s.water.x===x&amp;&amp;s.water.y===y)return;
+  s.player={x,y};s.moves++;
+  for(let i=0;i&lt;10&amp;&amp;s.ice.some(p=&gt;p.x===s.player.x&amp;&amp;p.y===s.player.y);i++){x=s.player.x+dx;y=s.player.y+dy;if(blocked(x,y))break;s.player={x,y};}
+  const portal=s.portals.findIndex(p=&gt;p.x===s.player.x&amp;&amp;p.y===s.player.y);if(portal&gt;=0)s.player={...s.portals[1-portal]};
+  const belt=s.conveyors.find(p=&gt;p.x===s.player.x&amp;&amp;p.y===s.player.y);if(belt&amp;&amp;!blocked(s.player.x+belt.dx,s.player.y+belt.dy))s.player={x:s.player.x+belt.dx,y:s.player.y+belt.dy};
+  const before=s.tokens.length;s.tokens=s.tokens.filter(p=&gt;p.x!==s.player.x||p.y!==s.player.y);if(s.tokens.length&lt;before){s.key=true;s.score++;}
+  puzzleGoal(s);
+ }
+ function puzzleGoal(s){
+  if(config.mode===&#x27;mirror&#x27;){
+   let x=1,y=4,dx=1,dy=0;s.beam=[{x,y}];const seen=new Set();
+   for(let n=0;n&lt;80;n++){x+=dx;y+=dy;const key=[x,y,dx,dy].join(&#x27;,&#x27;);if(seen.has(key)||s.walls.some(w=&gt;w.x===x&amp;&amp;w.y===y))break;seen.add(key);s.beam.push({x,y});if(x===s.sensor.x&amp;&amp;y===s.sensor.y){clear(s);break;}const mirror=s.mirrors.find(m=&gt;m.x===x&amp;&amp;m.y===y);if(mirror)[dx,dy]=mirror.slash?[-dy,-dx]:[dy,dx];}return;
+  }
+  if(config.mode===&#x27;circuit&#x27;){const cells=Array(s.w*s.h).fill(0);for(const i of s.wired)cells[i]=1;const target=s.exit.y*s.w+s.exit.x;if(shortest(cells,s.w,s.h,9,target).path.length)clear(s);return;}
+  const boxesOK=s.goals.every(g=&gt;s.boxes.some(b=&gt;b.x===g.x&amp;&amp;b.y===g.y&amp;&amp;b.color===g.color));
+  const extra=config.mode===&#x27;keys&#x27;?s.key&amp;&amp;s.doorOpen:config.mode===&#x27;switch&#x27;?s.doorOpen:config.mode===&#x27;bridge&#x27;?s.bridge:true;
+  if(s.player.x===s.exit.x&amp;&amp;s.player.y===s.exit.y&amp;&amp;boxesOK&amp;&amp;s.tokens.length===0&amp;&amp;extra)clear(s);
+ }
+ function fourWin(board,who){for(let r=0;r&lt;6;r++)for(let c=0;c&lt;7;c++)for(const [dr,dc]of [[0,1],[1,0],[1,1],[1,-1]])if([0,1,2,3].every(i=&gt;r+dr*i&gt;=0&amp;&amp;r+dr*i&lt;6&amp;&amp;c+dc*i&gt;=0&amp;&amp;c+dc*i&lt;7&amp;&amp;board[(r+dr*i)*7+c+dc*i]===who))return true;return false;}
+ function drop(board,col,who){for(let r=5;r&gt;=0;r--)if(!board[r*7+col]){board[r*7+col]=who;return r*7+col;}return -1;}
+ function flips(board,index,who){if(board[index])return [];const out=[],r=Math.floor(index/6),c=index%6;for(let dr=-1;dr&lt;=1;dr++)for(let dc=-1;dc&lt;=1;dc++){if(!dr&amp;&amp;!dc)continue;const line=[];let rr=r+dr,cc=c+dc;while(rr&gt;=0&amp;&amp;rr&lt;6&amp;&amp;cc&gt;=0&amp;&amp;cc&lt;6&amp;&amp;board[rr*6+cc]===3-who){line.push(rr*6+cc);rr+=dr;cc+=dc;}if(line.length&amp;&amp;rr&gt;=0&amp;&amp;rr&lt;6&amp;&amp;cc&gt;=0&amp;&amp;cc&lt;6&amp;&amp;board[rr*6+cc]===who)out.push(...line);}return out;}
+ function legalReversi(board,who){return board.map((_,i)=&gt;({i,flips:flips(board,i,who)})).filter(x=&gt;x.flips.length);}
+ function input(action,pressed){keys[action]=pressed;}
+ function act(a){
+  const s=state;if(a===&#x27;next&#x27;){if(s.phase===&#x27;cleared&#x27;){state=create(s.level+1);keys={};}return;}if(a===&#x27;restart&#x27;){state=create(s.level);keys={};return;}if(s.phase!==&#x27;playing&#x27;)return;
+  if(typeof a===&#x27;object&#x27;&amp;&amp;a.type===&#x27;select&#x27;){if(config.family===&#x27;strategy&#x27;&amp;&amp;Number.isInteger(a.index)&amp;&amp;a.index&gt;=0&amp;&amp;a.index&lt;s.w*s.h)s.cursor=a.index;return;}
+  if(typeof a===&#x27;object&#x27;&amp;&amp;a.type===&#x27;aim&#x27;){s.aim={x:a.x,y:a.y};if(s.player&amp;&amp;config.family===&#x27;arena&#x27;)s.player.angle=Math.atan2(a.y-s.player.y,a.x-s.player.x);return;}
+  const dirs={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
+  if(config.family===&#x27;arena&#x27;){
+   if(dirs[a]){const x=clamp(s.player.x+dirs[a][0]*18,12,468),y=clamp(s.player.y+dirs[a][1]*18,12,308);if(!s.walls.some(b=&gt;x&gt;b.x-12&amp;&amp;x&lt;b.x+b.w+12&amp;&amp;y&gt;b.y-12&amp;&amp;y&lt;b.y+b.h+12)){s.player.x=x;s.player.y=y;}s.player.angle=Math.atan2(dirs[a][1],dirs[a][0]);}
+   if(a===&#x27;fire&#x27;&amp;&amp;s.cooldownFire&lt;=0||a===&#x27;fire&#x27;&amp;&amp;s.cooldownFire===undefined){s.bullets.push({x:s.player.x,y:s.player.y,vx:Math.cos(s.player.angle)*300,vy:Math.sin(s.player.angle)*300,life:3,bounces:0,friendly:true});s.cooldownFire=.18;}
+   if(a===&#x27;special&#x27;&amp;&amp;s.energy&gt;=25){
+    s.energy-=25;
+    if(config.mode===&#x27;shield&#x27;)s.shield=2;
+    else if(config.mode===&#x27;dash&#x27;){s.dash=.2;s.player.x=clamp(s.player.x+Math.cos(s.player.angle)*70,12,468);s.player.y=clamp(s.player.y+Math.sin(s.player.angle)*70,12,308);}
+    else if(config.mode===&#x27;mines&#x27;)s.mines.push({x:s.player.x,y:s.player.y,armed:.4});
+    else if(config.mode===&#x27;slow&#x27;)s.field=3;
+    else if(config.mode===&#x27;chain&#x27;){const targets=s.enemies.filter(e=&gt;distance(e,s.player)&lt;230).slice(0,3);targets.forEach(e=&gt;e.hp-=2);s.events.push({type:&#x27;chain&#x27;,time:s.time,targets:targets.length});}
+    else if(config.mode===&#x27;escort&#x27;){s.escort.hp=Math.min(5,s.escort.hp+1);}
+    else {s.bullets.push({x:s.player.x,y:s.player.y,vx:300,vy:0,life:3,bounces:0,friendly:true});}
+   }
+  }
+  if(config.family===&#x27;platform&#x27;){
+   const p=s.player;
+   if(a===&#x27;jump&#x27;&amp;&amp;(s.grounded||s.jumps&lt;(config.mode===&#x27;double&#x27;?2:1)||config.mode===&#x27;wall&#x27;&amp;&amp;(p.x&lt;3||s.platforms.some(b=&gt;Math.abs(p.x-b.x)&lt;24)))){p.vy=-330*s.gravity;s.jumps++;s.grounded=false;}
+   if(a===&#x27;left&#x27;)p.vx=-150;if(a===&#x27;right&#x27;)p.vx=150;
+   if(a===&#x27;special&#x27;){
+    if(config.mode===&#x27;dash&#x27;){s.dash=.22;p.vx=keys.left?-380:380;}
+    if(config.mode===&#x27;gravity&#x27;){s.gravity*=-1;p.vy=0;s.grounded=false;s.jumps=0;}
+    if(config.mode===&#x27;grapple&#x27;)s.grapple=!s.grapple;
+    if(config.mode===&#x27;checkpoint&#x27;&amp;&amp;s.grounded)s.checkpoint=p.x;if(config.mode===&#x27;glide&#x27;)s.gliding=!s.gliding;
+   }
+  }
+  if(config.family===&#x27;physics&#x27;){
+   if(a===&#x27;left&#x27;){s.angle=clamp(s.angle-5,-85,85);s.paddle=clamp(s.paddle-25,45,435);}if(a===&#x27;right&#x27;){s.angle=clamp(s.angle+5,-85,85);s.paddle=clamp(s.paddle+25,45,435);}
+   if(a===&#x27;up&#x27;)s.power=clamp(s.power+15,60,400);if(a===&#x27;down&#x27;)s.power=clamp(s.power-15,60,400);
+   if(config.mode===&#x27;orbit&#x27;&amp;&amp;a===&#x27;fire&#x27;){if(s.orbitReady&amp;&amp;s.ball.x&lt;125&amp;&amp;Math.abs(s.ball.y-160)&lt;40)clear(s);else s.note=&#x27;Complete the required orbit, then dock near the starting side.&#x27;;}
+   if(a===&#x27;fire&#x27;&amp;&amp;!s.launched){const r=s.angle*Math.PI/180;s.ball.vx=Math.cos(r)*s.power;s.ball.vy=-Math.sin(r)*s.power;s.launched=true;s.shots++;}
+   if(a===&#x27;special&#x27;&amp;&amp;[&#x27;bowling&#x27;,&#x27;golf&#x27;,&#x27;pool&#x27;,&#x27;hoop&#x27;].includes(config.mode)){s.ball={x:65,y:config.mode===&#x27;hoop&#x27;?230:160,vx:0,vy:0,r:9};s.launched=false;}
+  }
+  if(config.family===&#x27;puzzle&#x27;){
+   if(dirs[a])moveGrid(s,...dirs[a]);
+   if(a===&#x27;special&#x27;&amp;&amp;config.mode===&#x27;switch&#x27;&amp;&amp;distance(s.player,s.switch)&lt;=1)s.doorOpen=!s.doorOpen;
+   if(a===&#x27;special&#x27;&amp;&amp;config.mode===&#x27;mirror&#x27;){const mirror=s.mirrors.filter(m=&gt;distance(m,s.player)&lt;=1.1).sort((a,b)=&gt;distance(a,s.player)-distance(b,s.player))[0];if(mirror)mirror.slash=!mirror.slash;puzzleGoal(s);}
+   if(a===&#x27;fire&#x27;&amp;&amp;config.mode===&#x27;circuit&#x27;){const i=s.player.y*s.w+s.player.x;if(!s.wired.includes(i))s.wired.push(i);else if(i!==9)s.wired=s.wired.filter(v=&gt;v!==i);puzzleGoal(s);}
+   puzzleGoal(s);
+  }
+  if(config.family===&#x27;strategy&#x27;){
+   const total=s.w*s.h;if(dirs[a]){const [dx,dy]=dirs[a],x=clamp(s.cursor%s.w+dx,0,s.w-1),y=clamp(Math.floor(s.cursor/s.w)+dy,0,s.h-1);s.cursor=y*s.w+x;}
+   if(config.mode===&#x27;tower&#x27;&amp;&amp;a===&#x27;fire&#x27;&amp;&amp;s.coins&gt;=30&amp;&amp;!s.towers.some(t=&gt;t.cell===s.cursor)){s.coins-=30;s.towers.push({cell:s.cursor,x:(s.cursor%s.w+.5)*480/s.w,y:(Math.floor(s.cursor/s.w)+.5)*320/s.h,cooldown:0});}
+   if(config.mode===&#x27;tower&#x27;&amp;&amp;a===&#x27;special&#x27;){const tower=s.towers.find(t=&gt;t.cell===s.cursor);if(tower&amp;&amp;s.coins&gt;=20){tower.upgraded=true;s.coins-=20;}}
+   if(config.mode===&#x27;harvest&#x27;&amp;&amp;a===&#x27;fire&#x27;)s.worker.target=s.cursor%7&gt;=4?&#x27;forest&#x27;:&#x27;base&#x27;;
+   if(config.mode===&#x27;harvest&#x27;&amp;&amp;a===&#x27;special&#x27;&amp;&amp;s.wood&gt;=5){s.wood-=5;s.upgraded=true;}
+   if(config.mode===&#x27;flood&#x27;){
+    if(a===&#x27;special&#x27;)s.color=(s.color+1)%4;
+    if(a===&#x27;fire&#x27;&amp;&amp;s.grid[0]!==s.color){const old=s.grid[0],queue=[0],seen=new Set();while(queue.length){const i=queue.shift();if(seen.has(i)||s.grid[i]!==old)continue;seen.add(i);s.grid[i]=s.color;queue.push(...neighbors(i,s.w,s.h));}s.moves++;if(s.grid.every(v=&gt;v===s.grid[0]))clear(s);else if(s.moves&gt;=8)s.phase=&#x27;lost&#x27;;}
+   }
+   if(config.mode===&#x27;life&#x27;){
+    if(a===&#x27;fire&#x27;){s.grid[s.cursor]=1-s.grid[s.cursor];s.stability=0;}
+    if(a===&#x27;special&#x27;){const old=[...s.grid];s.grid=old.map((v,i)=&gt;{const r=Math.floor(i/s.w),c=i%s.w;let n=0;for(let dr=-1;dr&lt;=1;dr++)for(let dc=-1;dc&lt;=1;dc++){const rr=r+dr,cc=c+dc;if((dr||dc)&amp;&amp;rr&gt;=0&amp;&amp;rr&lt;s.h&amp;&amp;cc&gt;=0&amp;&amp;cc&lt;s.w)n+=old[rr*s.w+cc];}return n===3||v&amp;&amp;n===2?1:0;});s.generation++;s.stability=s.grid.every((v,i)=&gt;v===old[i])?s.stability+1:0;if(s.stability&gt;=3&amp;&amp;s.grid.reduce((a,b)=&gt;a+b,0)===4)clear(s);}
+   }
+   if(config.mode===&#x27;four&#x27;&amp;&amp;a===&#x27;fire&#x27;){
+    const col=s.cursor%7;if(drop(s.grid,col,1)&lt;0)return;if(fourWin(s.grid,1)){clear(s);return;}
+    const options=[3,2,4,1,5,0,6].filter(c=&gt;!s.grid[c]);let chosen=options[0];for(const who of [1,2])for(const c of options){const b=[...s.grid];drop(b,c,who);if(fourWin(b,who))chosen=c;}
+    if(chosen===undefined){clear(s);s.note=&#x27;Draw. The next stage is available.&#x27;;return;}drop(s.grid,chosen,2);if(fourWin(s.grid,2))s.phase=&#x27;lost&#x27;;
+   }
+   if(config.mode===&#x27;reversi&#x27;&amp;&amp;a===&#x27;fire&#x27;){
+    const flipped=flips(s.grid,s.cursor,1);if(!flipped.length){s.note=&#x27;Choose a cell that brackets opponent pieces.&#x27;;return;}s.grid[s.cursor]=1;flipped.forEach(i=&gt;s.grid[i]=1);
+    const options=legalReversi(s.grid,2).sort((a,b)=&gt;b.flips.length-a.flips.length);if(options.length){s.grid[options[0].i]=2;options[0].flips.forEach(i=&gt;s.grid[i]=2);}
+    if(!legalReversi(s.grid,1).length&amp;&amp;!legalReversi(s.grid,2).length){if(s.grid.filter(v=&gt;v===1).length&gt;=s.grid.filter(v=&gt;v===2).length)clear(s);else s.phase=&#x27;lost&#x27;;}
+   }
+   if(config.mode===&#x27;reversi&#x27;&amp;&amp;a===&#x27;special&#x27;&amp;&amp;!legalReversi(s.grid,1).length){const options=legalReversi(s.grid,2).sort((a,b)=&gt;b.flips.length-a.flips.length);if(options.length){s.grid[options[0].i]=2;options[0].flips.forEach(i=&gt;s.grid[i]=2);}else if(s.grid.filter(v=&gt;v===1).length&gt;=s.grid.filter(v=&gt;v===2).length)clear(s);else s.phase=&#x27;lost&#x27;;}
+   if(config.mode===&#x27;fleet&#x27;&amp;&amp;a===&#x27;fire&#x27;&amp;&amp;!s.grid[s.cursor]){s.attempts++;s.grid[s.cursor]=s.ships.includes(s.cursor)?2:1;if(s.grid[s.cursor]===2)s.hits++;if(s.hits===5)clear(s);else if(s.attempts&gt;=18)s.phase=&#x27;lost&#x27;;}
+   if(config.mode===&#x27;route&#x27;){
+    if(a===&#x27;fire&#x27;&amp;&amp;neighbors(s.path.at(-1),s.w,s.h).includes(s.cursor)&amp;&amp;!s.path.includes(s.cursor)){s.path.push(s.cursor);s.cost+=s.grid[s.cursor];if(s.cursor===41){if(s.cost&lt;=s.optimal+2)clear(s);else s.note=&#x27;Route too expensive. Undo and find a cheaper route.&#x27;;}}
+    if(a===&#x27;special&#x27;&amp;&amp;s.path.length&gt;1){s.cost-=s.grid[s.path.pop()];s.cursor=s.path.at(-1);}
+   }
+   if(config.mode===&#x27;factory&#x27;&amp;&amp;a===&#x27;fire&#x27;){s.belts[s.cursor]=(s.belts[s.cursor]??-1)+1;s.belts[s.cursor]%=4;}
+   if(config.mode===&#x27;rhythm&#x27;&amp;&amp;a===&#x27;fire&#x27;){const beat=Math.floor(s.time/s.duration),part=s.time/s.duration-beat;const i=beat%16;if(s.pattern.includes(i)&amp;&amp;part&lt;.45&amp;&amp;!s.hitSteps.includes(i)){s.hitSteps.push(i);if(s.hitSteps.length===s.pattern.length)clear(s);}else {s.misses++;if(s.misses&gt;=3)s.phase=&#x27;lost&#x27;;}}
+  }
+ }
+ function collideCircle(ball,box){const x=clamp(ball.x,box.x,box.x+box.w),y=clamp(ball.y,box.y,box.y+box.h),dx=ball.x-x,dy=ball.y-y;if(dx*dx+dy*dy&gt;ball.r*ball.r)return false;const len=Math.hypot(dx,dy)||1,nx=dx/len,ny=dy/len,dot=ball.vx*nx+ball.vy*ny;if(dot&lt;0){ball.vx-=1.85*dot*nx;ball.vy-=1.85*dot*ny;}ball.x=x+nx*(ball.r+.2);ball.y=y+ny*(ball.r+.2);return true;}
+ function step(dt){
+  if(!Number.isFinite(dt)||dt&lt;=0||dt&gt;.05)throw Error(&#x27;Use a positive simulation step no larger than 0.05 seconds&#x27;);
+  const s=state;if(s.phase!==&#x27;playing&#x27;)return;s.time+=dt;s.cooldown=Math.max(0,s.cooldown-dt);
+  if(config.family===&#x27;arena&#x27;){
+   const p=s.player,dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0),len=Math.hypot(dx,dy)||1;
+   const old={x:p.x,y:p.y};p.x=clamp(p.x+dx/len*140*dt,12,468);p.y=clamp(p.y+dy/len*140*dt,12,308);
+   if(s.walls.some(b=&gt;p.x&gt;b.x-12&amp;&amp;p.x&lt;b.x+b.w+12&amp;&amp;p.y&gt;b.y-12&amp;&amp;p.y&lt;b.y+b.h+12)){p.x=old.x;p.y=old.y;}
+   if(dx||dy)p.angle=Math.atan2(dy,dx);s.cooldownFire=(s.cooldownFire||0)-dt;if(keys.fire)act(&#x27;fire&#x27;);s.energy=Math.min(100,s.energy+8*dt);s.shield=Math.max(0,s.shield-dt);s.field=Math.max(0,s.field-dt);s.dash=Math.max(0,s.dash-dt);
+   if(config.mode===&#x27;drone&#x27;&amp;&amp;Math.floor(s.time*2)&gt;Math.floor((s.time-dt)*2)&amp;&amp;s.enemies.length){const e=s.enemies[0],a=Math.atan2(e.y-p.y,e.x-p.x);s.bullets.push({x:p.x,y:p.y-20,vx:Math.cos(a)*270,vy:Math.sin(a)*270,life:2,friendly:true,bounces:0});}
+   for(const e of s.enemies){
+    e.cooldown-=dt;const speed=s.field&gt;0?12:config.mode===&#x27;boss&#x27;&amp;&amp;e.hp&lt;4?75:45;
+    if(e.kind!==&#x27;turret&#x27;){const d=distance(e,p)||1;e.x+=(p.x-e.x)/d*speed*dt;e.y+=(p.y-e.y)/d*speed*dt;}
+    if(distance(e,p)&lt;e.r+p.r&amp;&amp;s.shield&lt;=0&amp;&amp;s.dash&lt;=0)hurt(s);
+    if(e.cooldown&lt;=0){const angle=Math.atan2(p.y-e.y,p.x-e.x);s.bullets.push({x:e.x,y:e.y,vx:Math.cos(angle)*105,vy:Math.sin(angle)*105,life:4,friendly:false,bounces:0});e.cooldown=e.kind===&#x27;boss&#x27;?.55:1.7;}
+   }
+   for(const mine of s.mines){mine.armed-=dt;if(mine.armed&lt;=0&amp;&amp;s.enemies.some(e=&gt;distance(e,mine)&lt;70)){s.enemies.filter(e=&gt;distance(e,mine)&lt;100).forEach(e=&gt;e.hp-=3);mine.dead=true;}}
+   s.mines=s.mines.filter(m=&gt;!m.dead);
+   for(const b of s.bullets){
+    if(b.friendly&amp;&amp;config.mode===&#x27;homing&#x27;&amp;&amp;s.enemies.length){const e=s.enemies.reduce((a,e)=&gt;distance(e,b)&lt;distance(a,b)?e:a),a=Math.atan2(e.y-b.y,e.x-b.x);b.vx+=(Math.cos(a)*270-b.vx)*dt*4;b.vy+=(Math.sin(a)*270-b.vy)*dt*4;}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+    if(b.x&lt;5||b.x&gt;475){if(config.mode===&#x27;ricochet&#x27;&amp;&amp;b.friendly&amp;&amp;b.bounces&lt;3){b.vx*=-1;b.x=clamp(b.x,5,475);b.bounces++;}else b.life=0;}
+    if(b.y&lt;5||b.y&gt;315){if(config.mode===&#x27;ricochet&#x27;&amp;&amp;b.friendly&amp;&amp;b.bounces&lt;3){b.vy*=-1;b.y=clamp(b.y,5,315);b.bounces++;}else b.life=0;}
+    if(s.walls.some(w=&gt;b.x&gt;=w.x&amp;&amp;b.x&lt;=w.x+w.w&amp;&amp;b.y&gt;=w.y&amp;&amp;b.y&lt;=w.y+w.h)){if(config.mode===&#x27;ricochet&#x27;&amp;&amp;b.friendly&amp;&amp;b.bounces&lt;3){b.vx*=-1;b.bounces++;}else b.life=0;}
+    if(b.friendly){const e=s.enemies.find(e=&gt;distance(e,b)&lt;e.r+4);if(e&amp;&amp;b.life&gt;0){e.hp--;b.life=0;s.score+=10;}}
+    else if(distance(b,p)&lt;p.r+4){if(s.shield&lt;=0&amp;&amp;s.dash&lt;=0)hurt(s);b.life=0;}
+   }
+   const dead=s.enemies.filter(e=&gt;e.hp&lt;=0);s.cores+=dead.length;s.enemies=s.enemies.filter(e=&gt;e.hp&gt;0);s.bullets=s.bullets.filter(b=&gt;b.life&gt;0);
+   if(config.mode===&#x27;escort&#x27;){if(distance(p,s.escort)&lt;120)s.escort.x+=25*dt;if(s.enemies.some(e=&gt;distance(e,s.escort)&lt;25))s.escort.hp-=dt;if(s.escort.hp&lt;=0)s.phase=&#x27;lost&#x27;;if(!s.enemies.length&amp;&amp;s.escort.x&gt;=435)clear(s);}
+   else if(!s.enemies.length)clear(s);
+  }
+  if(config.family===&#x27;platform&#x27;){
+   const p=s.player;const desired=(keys.right?1:0)-(keys.left?1:0);if(desired)p.vx=desired*(s.dash&gt;0?380:155);else if(s.dash&lt;=0)p.vx*=Math.pow(.04,dt);s.dash=Math.max(0,s.dash-dt);
+   let gravity=590*s.gravity;if(config.mode===&#x27;glide&#x27;&amp;&amp;(keys.special||s.gliding)&amp;&amp;p.vy&gt;0)gravity=80;
+   p.vy=clamp(p.vy+gravity*dt,-400,config.mode===&#x27;glide&#x27;&amp;&amp;(keys.special||s.gliding)?65:420);
+   if(config.mode===&#x27;grapple&#x27;&amp;&amp;s.grapple){const dx=500-p.x,dy=80-p.y,d=Math.hypot(dx,dy)||1;p.vx+=dx/d*600*dt;p.vy+=dy/d*600*dt;}
+   for(const b of s.platforms)if(b.moving)b.x=335+Math.sin(s.time*1.5)*50;
+   const oldX=p.x;p.x=clamp(p.x+p.vx*dt,0,938);for(const b of s.platforms)if(!b.oneway&amp;&amp;overlap(p,b)){p.x=oldX;p.vx=0;}
+   const oldY=p.y;p.y+=p.vy*dt;s.grounded=false;
+   for(const b of s.platforms){if(!overlap(p,b)||b.oneway&amp;&amp;!(p.vy&gt;0&amp;&amp;oldY+p.h&lt;=b.y+1))continue;if(p.vy*s.gravity&gt;0){p.y=s.gravity&gt;0?b.y-p.h:b.y+b.h;s.grounded=true;s.jumps=0;p.vy=0;if(config.mode===&#x27;spring&#x27;&amp;&amp;b.x===300){p.vy=-380;s.grounded=false;}}else {p.y=s.gravity&gt;0?b.y+b.h:b.y-p.h;p.vy=0;}}
+   if(s.hazards.some(h=&gt;overlap(p,h))||p.y&gt;350||p.y&lt; -80){hurt(s);p.x=s.checkpoint;p.y=230;p.vx=0;p.vy=0;s.gravity=1;}
+   s.coinsAt.forEach((coin,i)=&gt;{if(!s.collected.includes(i)&amp;&amp;Math.hypot(p.x+p.w/2-coin.x,p.y+p.h/2-coin.y)&lt;27){s.collected.push(i);s.coins++;s.score+=25;}});
+   s.camera=clamp(p.x-160,0,480);if(p.x&gt;=915&amp;&amp;s.coins&gt;=2)clear(s);else if(p.x&gt;=915)s.note=&#x27;Collect at least two coins before the exit.&#x27;;
+  }
+  if(config.family===&#x27;physics&#x27;){
+   const b=s.ball;if(keys.left)s.paddle=clamp(s.paddle-220*dt,45,435);if(keys.right)s.paddle=clamp(s.paddle+220*dt,45,435);if(!s.launched)return;
+   if([&#x27;hoop&#x27;,&#x27;pinball&#x27;,&#x27;pachinko&#x27;].includes(config.mode))b.vy+=config.mode===&#x27;hoop&#x27;?(220+s.level*20)*dt:180*dt;
+   if(config.mode===&#x27;orbit&#x27;){const dx=240-b.x,dy=160-b.y,d=Math.max(40,Math.hypot(dx,dy));b.vx+=1400000*dx/d**3*dt;b.vy+=1400000*dy/d**3*dt;const angle=Math.atan2(b.y-160,b.x-240);let delta=angle-s.lastAngle;if(delta&gt;Math.PI)delta-=Math.PI*2;if(delta&lt; -Math.PI)delta+=Math.PI*2;s.orbit+=Math.abs(delta);s.lastAngle=angle;if(keys.right){b.vx+=-(b.y-160)/d*12*dt;b.vy+=(b.x-240)/d*12*dt;}if(keys.left){b.vx*=Math.pow(.8,dt);b.vy*=Math.pow(.8,dt);}if(s.orbit&gt;=Math.PI*2*(1+s.level*.5)&amp;&amp;d&gt;70&amp;&amp;d&lt;180){s.orbitReady=true;s.note=&#x27;Orbit complete. Fire to dock near the left-hand starting zone.&#x27;;}}
+   if(config.mode===&#x27;tilt&#x27;){b.vx+=((keys.right?1:0)-(keys.left?1:0))*180*dt;b.vy+=((keys.down?1:0)-(keys.up?1:0))*180*dt;for(const wall of s.objects)collideCircle(b,wall);}
+   b.x+=b.vx*dt;b.y+=b.vy*dt;
+   if([&#x27;golf&#x27;,&#x27;pool&#x27;,&#x27;hockey&#x27;,&#x27;bowling&#x27;,&#x27;tilt&#x27;].includes(config.mode)){b.vx*=Math.pow(config.mode===&#x27;golf&#x27;?.55:.65,dt);b.vy*=Math.pow(config.mode===&#x27;golf&#x27;?.55:.65,dt);}
+   if(b.x&lt;b.r){b.x=b.r;b.vx=Math.abs(b.vx)*.9;}if(b.x&gt;480-b.r){b.x=480-b.r;b.vx=-Math.abs(b.vx)*.9;}if(b.y&lt;b.r){b.y=b.r;b.vy=Math.abs(b.vy)*.9;}
+   if(config.mode===&#x27;breakout&#x27;){
+    const paddle={x:s.paddle-45,y:285,w:90,h:12};if(collideCircle(b,paddle)&amp;&amp;b.y&lt;285){b.vy=-Math.abs(b.vy);b.vx+=(b.x-s.paddle)*3;}
+    for(const brick of s.objects)if(brick.hp&gt;0&amp;&amp;collideCircle(b,brick)){brick.hp--;s.hits++;s.score+=10;}
+    if(s.objects.every(o=&gt;o.hp&lt;=0))clear(s);
+   }
+   if([&#x27;pinball&#x27;,&#x27;pachinko&#x27;].includes(config.mode))for(const o of s.objects){o.cooldown=Math.max(0,o.cooldown-dt);if(distance(b,o)&lt;b.r+o.r&amp;&amp;o.cooldown&lt;=0){const d=distance(b,o)||1,nx=(b.x-o.x)/d,ny=(b.y-o.y)/d;b.vx=nx*190;b.vy=ny*190;o.cooldown=.18;s.hits++;s.score+=10;}}
+   if(config.mode===&#x27;pinball&#x27;&amp;&amp;b.y&gt;260&amp;&amp;Math.abs(b.x-s.paddle)&lt;70){b.y=260;b.vy=-240;b.vx+=(b.x-s.paddle)*3;}if(config.mode===&#x27;pinball&#x27;&amp;&amp;s.hits&gt;=6+2*s.level)clear(s);
+   if(config.mode===&#x27;pachinko&#x27;&amp;&amp;b.y&gt;=295){if(b.x&gt;300&amp;&amp;b.x&lt;410)clear(s);else {s.launched=false;s.lives--;b.x=240;b.y=25;b.vx=b.vy=0;}}
+   if(config.mode===&#x27;golf&#x27;){collideCircle(b,{x:230,y:100,w:22,h:140});if(Math.hypot(b.x-410,b.y-75)&lt;20&amp;&amp;Math.hypot(b.vx,b.vy)&lt;65)clear(s);}
+   if([&#x27;pool&#x27;,&#x27;bowling&#x27;].includes(config.mode)){
+    for(const o of s.objects){if(o.pocket)continue;o.x+=o.vx*dt;o.y+=o.vy*dt;o.vx*=Math.pow(.6,dt);o.vy*=Math.pow(.6,dt);if(o.x&lt;o.r||o.x&gt;480-o.r)o.vx*=-1;if(o.y&lt;o.r||o.y&gt;320-o.r)o.vy*=-1;o.x=clamp(o.x,o.r,480-o.r);o.y=clamp(o.y,o.r,320-o.r);
+     const d=distance(b,o);if(d&lt;b.r+o.r&amp;&amp;d&gt;0){const nx=(o.x-b.x)/d,ny=(o.y-b.y)/d,relative=(b.vx-o.vx)*nx+(b.vy-o.vy)*ny;if(relative&gt;0){o.vx+=relative*nx;o.vy+=relative*ny;b.vx-=relative*nx;b.vy-=relative*ny;if(config.mode===&#x27;bowling&#x27;&amp;&amp;!o.hit){o.hit=true;s.hits++;}}o.x=b.x+nx*(b.r+o.r+.2);o.y=b.y+ny*(b.r+o.r+.2);}
+    }
+    if(config.mode===&#x27;pool&#x27;){for(const o of s.objects)if(Math.hypot(o.x-450,o.y-160)&lt;28){o.pocket=true;o.vx=o.vy=0;}if(s.objects.every(o=&gt;o.pocket))clear(s);}
+    if(config.mode===&#x27;bowling&#x27;&amp;&amp;s.hits===6)clear(s);
+   }
+   if(config.mode===&#x27;hoop&#x27;){if(b.x&gt;375&amp;&amp;b.x&lt;420&amp;&amp;b.y&gt;105&amp;&amp;b.y&lt;127&amp;&amp;b.vy&gt;0)clear(s);collideCircle(b,{x:370,y:120,w:7,h:8});collideCircle(b,{x:420,y:120,w:7,h:8});}
+   if(config.mode===&#x27;hockey&#x27;){const defenderY=160+Math.sin(s.time*(2+s.level*.5))*70;collideCircle(b,{x:405,y:defenderY-35,w:12,h:70});if(b.x&gt;450&amp;&amp;b.y&gt;110&amp;&amp;b.y&lt;210)clear(s);}
+   if(config.mode===&#x27;tilt&#x27;&amp;&amp;b.x&gt;425&amp;&amp;b.y&gt;260)clear(s);
+   if(b.y&gt;320-b.r){if([&#x27;breakout&#x27;,&#x27;pinball&#x27;,&#x27;hoop&#x27;].includes(config.mode)){s.lives--;s.launched=false;b.x=config.mode===&#x27;breakout&#x27;?s.paddle:65;b.y=230;b.vx=b.vy=0;}else{b.y=320-b.r;b.vy=-Math.abs(b.vy)*.8;}}
+   if([&#x27;golf&#x27;,&#x27;pool&#x27;,&#x27;bowling&#x27;,&#x27;hockey&#x27;].includes(config.mode)&amp;&amp;Math.hypot(b.vx,b.vy)&lt;3&amp;&amp;s.objects.every(o=&gt;Math.hypot(o.vx||0,o.vy||0)&lt;3)){b.vx=b.vy=0;s.launched=false;}
+   if(s.lives&lt;=0){s.phase=&#x27;lost&#x27;;s.note=&#x27;Out of attempts.&#x27;;}
+  }
+  if(config.family===&#x27;strategy&#x27;){
+   if(config.mode===&#x27;tower&#x27;){
+    s.spawnTimer=(s.spawnTimer||0)-dt;if(s.spawn&gt;0&amp;&amp;s.spawnTimer&lt;=0){s.enemies.push({x:15,y:150,waypoint:1,hp:3+s.level});s.spawn--;s.spawnTimer=1.1;}
+    for(const e of s.enemies){const target=s.route[e.waypoint];if(!target)continue;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy);if(d&lt;2)e.waypoint++;else{e.x+=dx/d*43*dt;e.y+=dy/d*43*dt;}if(e.waypoint===s.route.length){e.hp=0;e.escaped=true;s.lives--;}}
+    for(const tower of s.towers){tower.cooldown-=dt;const target=s.enemies.find(e=&gt;e.hp&gt;0&amp;&amp;distance(e,tower)&lt;120);if(target&amp;&amp;tower.cooldown&lt;=0){s.projectiles.push({x:tower.x,y:tower.y,target,damage:tower.upgraded?2:1});tower.cooldown=tower.upgraded?.35:.65;}}
+    for(const shot of s.projectiles){const d=distance(shot,shot.target);if(d&lt;8){shot.target.hp-=shot.damage;shot.dead=true;}else {shot.x+=(shot.target.x-shot.x)/d*280*dt;shot.y+=(shot.target.y-shot.y)/d*280*dt;}}
+    s.projectiles=s.projectiles.filter(p=&gt;!p.dead&amp;&amp;p.target.hp&gt;0);for(const e of s.enemies.filter(e=&gt;e.hp&lt;=0&amp;&amp;!e.escaped)){s.coins+=15;s.score+=20;}s.enemies=s.enemies.filter(e=&gt;e.hp&gt;0);
+    if(s.lives&lt;=0)s.phase=&#x27;lost&#x27;;else if(!s.spawn&amp;&amp;!s.enemies.length)clear(s);
+   }
+   if(config.mode===&#x27;harvest&#x27;){
+    const w=s.worker,target=w.target===&#x27;forest&#x27;?{x:405,y:70}:{x:40,y:250},d=distance(w,target);if(d&gt;4){w.x+=(target.x-w.x)/d*110*dt;w.y+=(target.y-w.y)/d*110*dt;}else if(w.target===&#x27;forest&#x27;){s.harvestTimer+=dt;if(s.harvestTimer&gt;=(s.upgraded?.25:.5)){w.load++;s.harvestTimer=0;if(w.load&gt;=5)w.target=&#x27;base&#x27;;}}else if(w.load){s.wood+=w.load;s.deposit+=w.load;w.load=0;if(s.deposit&gt;=15+s.level*5)clear(s);}
+   }
+   if(config.mode===&#x27;factory&#x27;){
+    const o=s.ore;o.progress+=dt;if(o.progress&gt;=.4){o.progress=0;const index=o.y*s.w+o.x,dir=s.belts[index];if(dir!==undefined){const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][dir],x=o.x+dx,y=o.y+dy;if(x&gt;=0&amp;&amp;x&lt;s.w&amp;&amp;y&gt;=0&amp;&amp;y&lt;s.h){o.x=x;o.y=y;}else s.note=&#x27;The belt points off the board. Rotate it.&#x27;;}if(o.x===s.goal.x&amp;&amp;o.y===s.goal.y)clear(s);}
+   }
+   if(config.mode===&#x27;rhythm&#x27;){const beat=Math.floor(s.time/s.duration);if(beat&gt;s.beat){if(s.beat&gt;=0&amp;&amp;s.pattern.includes(s.beat%16)&amp;&amp;!s.hitSteps.includes(s.beat%16)){s.misses++;if(s.misses&gt;=3)s.phase=&#x27;lost&#x27;;}s.beat=beat;}}
+  }
+ }
+ function draw(ctx){
+  const s=state,C=colors;ctx.clearRect(0,0,480,320);ctx.fillStyle=C.paper;ctx.fillRect(0,0,480,320);
+  const rect=(x,y,w,h,color)=&gt;{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+  const circle=(x,y,r,color)=&gt;{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
+  const text=(t,x,y,color=C.ink)=&gt;{ctx.fillStyle=color;ctx.font=&#x27;13px system-ui&#x27;;ctx.fillText(String(t),x,y);};
+  const line=(a,b,color,width=2)=&gt;{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();};
+  if(config.family===&#x27;arena&#x27;){
+   s.walls.forEach(b=&gt;rect(b.x,b.y,b.w,b.h,C.ink));if(s.field&gt;0){ctx.strokeStyle=C.blue;ctx.beginPath();ctx.arc(s.player.x,s.player.y,150,0,Math.PI*2);ctx.stroke();}
+   s.mines.forEach(m=&gt;circle(m.x,m.y,8,C.gold));s.enemies.forEach(e=&gt;{circle(e.x,e.y,e.r,e.kind===&#x27;boss&#x27;?C.ink:C.pink);text(e.hp,e.x-4,e.y+4,C.white);});s.bullets.forEach(b=&gt;circle(b.x,b.y,4,b.friendly?C.gold:C.pink));
+   circle(s.player.x,s.player.y,12,C.green);line(s.player,{x:s.player.x+24*Math.cos(s.player.angle),y:s.player.y+24*Math.sin(s.player.angle)},C.ink,3);
+   if(s.shield&gt;0){ctx.strokeStyle=C.blue;ctx.beginPath();ctx.arc(s.player.x,s.player.y,21,0,Math.PI*2);ctx.stroke();}if(config.mode===&#x27;drone&#x27;)circle(s.player.x-15,s.player.y-20,6,C.blue);
+   if(config.mode===&#x27;escort&#x27;){rect(s.escort.x-10,s.escort.y-10,20,20,C.blue);text(&#x27;ESCORT &#x27;+Math.ceil(s.escort.hp),s.escort.x-20,s.escort.y-15);}
+   text(&#x27;Health &#x27;+s.hp+&#x27; · energy &#x27;+Math.round(s.energy)+&#x27; · enemies &#x27;+s.enemies.length,10,18);
+  }
+  if(config.family===&#x27;platform&#x27;){
+   ctx.save();ctx.translate(-s.camera,0);s.platforms.forEach(b=&gt;rect(b.x,b.y,b.w,b.h,b.oneway?C.blue:b.moving?C.gold:C.ink));s.hazards.forEach(h=&gt;rect(h.x,h.y,h.w,h.h,C.pink));s.coinsAt.forEach((coin,i)=&gt;{if(!s.collected.includes(i))circle(coin.x,coin.y,9,C.gold);});rect(920,210,20,70,C.green);rect(s.player.x,s.player.y,s.player.w,s.player.h,C.green);if(s.grapple)line(s.player,{x:500,y:80},C.blue,2);ctx.restore();text(&#x27;Health &#x27;+s.hp+&#x27; · coins &#x27;+s.coins+&#x27;/2 · ability &#x27;+config.mode,10,28);
+  }
+  if(config.family===&#x27;physics&#x27;){
+   if(config.mode===&#x27;breakout&#x27;){s.objects.filter(o=&gt;o.hp&gt;0).forEach(o=&gt;rect(o.x,o.y,o.w,o.h,o.hp&gt;1?C.pink:C.green));rect(s.paddle-45,285,90,12,C.blue);}
+   if([&#x27;pinball&#x27;,&#x27;pachinko&#x27;].includes(config.mode)){s.objects.forEach(o=&gt;circle(o.x,o.y,o.r,o.cooldown&gt;0?C.pink:C.gold));if(config.mode===&#x27;pinball&#x27;)rect(s.paddle-65,275,130,12,C.green);else rect(300,300,110,20,C.green);}
+   if(config.mode===&#x27;golf&#x27;){rect(230,100,22,140,C.ink);circle(410,75,20,C.green);}
+   if([&#x27;pool&#x27;,&#x27;bowling&#x27;].includes(config.mode)){s.objects.filter(o=&gt;!o.pocket).forEach(o=&gt;circle(o.x,o.y,o.r,o.hit?C.pink:C.blue));if(config.mode===&#x27;pool&#x27;)circle(450,160,25,C.green);}
+   if(config.mode===&#x27;hoop&#x27;){rect(375,120,45,6,C.pink);rect(428,60,5,100,C.ink);}
+   if(config.mode===&#x27;orbit&#x27;){circle(240,160,18,C.gold);text(&#x27;Orbit &#x27;+(s.orbit/Math.PI/2).toFixed(2),10,45);}
+   if(config.mode===&#x27;hockey&#x27;){rect(450,110,30,100,C.green);rect(405,125+Math.sin(s.time*(2+s.level*.5))*70,12,70,C.pink);}
+   if(config.mode===&#x27;tilt&#x27;){s.objects.forEach(o=&gt;rect(o.x,o.y,o.w,o.h,C.ink));rect(425,260,50,55,C.green);}
+   circle(s.ball.x,s.ball.y,s.ball.r,C.ink);if(!s.launched)line(s.ball,{x:s.ball.x+55*Math.cos(s.angle*Math.PI/180),y:s.ball.y-55*Math.sin(s.angle*Math.PI/180)},C.gold,3);text(&#x27;Lives &#x27;+s.lives+&#x27; · angle &#x27;+s.angle+&#x27;° · power &#x27;+s.power+&#x27; · hits &#x27;+s.hits,10,18);
+  }
+  if(config.family===&#x27;puzzle&#x27;){
+   const tw=52,th=47,ox=32,oy=18,cell=(p,color)=&gt;rect(ox+p.x*tw+2,oy+p.y*th+2,tw-4,th-4,color);
+   for(let y=0;y&lt;s.h;y++)for(let x=0;x&lt;s.w;x++)cell({x,y},&#x27;#d9e8de&#x27;);s.walls.forEach(p=&gt;cell(p,C.ink));s.ice.forEach(p=&gt;cell(p,&#x27;#b8dce8&#x27;));s.conveyors.forEach(p=&gt;{cell(p,C.blue);text(p.dx?&#x27;→&#x27;:&#x27;↓&#x27;,ox+p.x*tw+18,oy+p.y*th+28,C.white);});s.portals.forEach(p=&gt;cell(p,C.pink));s.goals.forEach(p=&gt;{cell(p,p.color?C.pink:C.gold);text(&#x27;GOAL&#x27;,ox+p.x*tw+6,oy+p.y*th+30);});s.boxes.forEach(p=&gt;{cell(p,p.color?C.pink:C.blue);text(&#x27;BOX&#x27;,ox+p.x*tw+10,oy+p.y*th+28,C.white);});s.tokens.forEach(p=&gt;circle(ox+p.x*tw+tw/2,oy+p.y*th+th/2,10,C.gold));cell(s.exit,C.green);text(&#x27;EXIT&#x27;,ox+s.exit.x*tw+8,oy+s.exit.y*th+28,C.white);
+   if(s.door){cell(s.door,s.doorOpen?&#x27;#c8d8ca&#x27;:C.pink);text(s.doorOpen?&#x27;OPEN&#x27;:&#x27;DOOR&#x27;,ox+s.door.x*tw+6,oy+s.door.y*th+27);}
+   if(s.switch){cell(s.switch,C.gold);text(&#x27;SW&#x27;,ox+s.switch.x*tw+12,oy+s.switch.y*th+28);}
+   if(s.water)cell(s.water,s.bridge?C.gold:C.blue);for(const i of s.wired){cell({x:i%s.w,y:Math.floor(i/s.w)},C.gold);}
+   if(s.mirrors){for(let i=1;i&lt;s.beam.length;i++)line({x:ox+(s.beam[i-1].x+.5)*tw,y:oy+(s.beam[i-1].y+.5)*th},{x:ox+(s.beam[i].x+.5)*tw,y:oy+(s.beam[i].y+.5)*th},C.gold,4);for(const m of s.mirrors)text(m.slash?&#x27;/&#x27;:&#x27;\\&#x27;,ox+m.x*tw+20,oy+m.y*th+28);cell(s.sensor,C.blue);}
+   circle(ox+s.player.x*tw+tw/2,oy+s.player.y*th+th/2,11,C.green);text(&#x27;Moves &#x27;+s.moves+&#x27; · tokens &#x27;+s.tokens.length,10,315);
+  }
+  if(config.family===&#x27;strategy&#x27;){
+   if(config.mode===&#x27;tower&#x27;){for(let i=1;i&lt;s.route.length;i++)line(s.route[i-1],s.route[i],C.ink,15);s.towers.forEach(t=&gt;{circle(t.x,t.y,12,t.upgraded?C.gold:C.green);});s.enemies.forEach(e=&gt;{circle(e.x,e.y,10,C.pink);text(e.hp,e.x-4,e.y+3,C.white);});s.projectiles.forEach(p=&gt;circle(p.x,p.y,4,C.gold));}
+   else if(config.mode===&#x27;harvest&#x27;){rect(10,220,60,70,C.blue);for(let i=0;i&lt;4;i++)circle(380+i*20,60+i%2*20,18,C.green);circle(s.worker.x,s.worker.y,10,C.gold);text(&#x27;Delivered &#x27;+s.deposit+&#x27; / &#x27;+(15+s.level*5)+&#x27; · load &#x27;+s.worker.load,10,28);}
+   else if(config.mode===&#x27;rhythm&#x27;){for(let i=0;i&lt;16;i++){rect(12+i*29,110,25,80,s.hitSteps.includes(i)?C.green:s.pattern.includes(i)?C.gold:C.ink);text(i+1,15+i*29,210);if(s.beat%16===i)rect(12+i*29,90,25,8,C.pink);}text(&#x27;Hits &#x27;+s.hitSteps.length+&#x27;/&#x27;+s.pattern.length+&#x27; · mistakes &#x27;+s.misses+&#x27;/3&#x27;,10,30);}
+   else {
+    const w=480/s.w,h=280/s.h;for(let i=0;i&lt;s.w*s.h;i++){const x=i%s.w*w,y=35+Math.floor(i/s.w)*h,value=s.grid[i]||0;let color=&#x27;#d8e7dc&#x27;;if(config.mode===&#x27;flood&#x27;)color=[C.green,C.gold,C.blue,C.pink][value];if(config.mode===&#x27;life&#x27;&amp;&amp;value)color=C.green;if([&#x27;four&#x27;,&#x27;reversi&#x27;].includes(config.mode)&amp;&amp;value)color=value===1?C.gold:C.pink;if(config.mode===&#x27;fleet&#x27;&amp;&amp;value)color=value===2?C.pink:C.blue;if(config.mode===&#x27;route&#x27;&amp;&amp;s.path.includes(i))color=C.gold;rect(x+2,y+2,w-4,h-4,color);if(config.mode===&#x27;route&#x27;)text(value,x+8,y+25);if(config.mode===&#x27;factory&#x27;&amp;&amp;s.belts[i]!==undefined)text([&#x27;→&#x27;,&#x27;↓&#x27;,&#x27;←&#x27;,&#x27;↑&#x27;][s.belts[i]],x+w/2-5,y+h/2+4);if([&#x27;four&#x27;,&#x27;reversi&#x27;].includes(config.mode)&amp;&amp;value)text(value===1?&#x27;X&#x27;:&#x27;O&#x27;,x+w/2-4,y+h/2+4);}
+    if(config.mode===&#x27;factory&#x27;){circle((s.ore.x+.5)*w,35+(s.ore.y+.5)*h,9,C.pink);rect(s.goal.x*w+8,35+s.goal.y*h+8,w-16,h-16,C.green);}
+   }
+   const cw=480/s.w,ch=280/s.h;ctx.strokeStyle=C.ink;ctx.lineWidth=3;ctx.strokeRect(s.cursor%s.w*cw+3,35+Math.floor(s.cursor/s.w)*ch+3,cw-6,ch-6);text(config.mode===&#x27;tower&#x27;?&#x27;Coins &#x27;+s.coins+&#x27; · base &#x27;+s.lives:config.mode===&#x27;route&#x27;?&#x27;Route cost &#x27;+s.cost+&#x27; · budget &#x27;+(s.optimal+2):config.mode===&#x27;fleet&#x27;?&#x27;Hits &#x27;+s.hits+&#x27;/5 · attempts &#x27;+s.attempts+&#x27;/18&#x27;:&#x27;Mode &#x27;+config.mode,10,18);
+  }
+  if(s.phase!==&#x27;playing&#x27;){ctx.fillStyle=&#x27;#173c35e8&#x27;;ctx.fillRect(30,112,420,100);text(s.phase===&#x27;won&#x27;?&#x27;COLLECTION MISSION COMPLETE&#x27;:s.phase===&#x27;cleared&#x27;?&#x27;STAGE CLEARED&#x27;:&#x27;ROUND OVER&#x27;,80,150,C.white);text(s.note.slice(0,57),50,180,C.white);}
+ }
+ state=create(0);
+ return {loadLevel:level=&gt;{if(!Number.isInteger(level)||level&lt;0||level&gt;2)throw Error(&#x27;Choose stage 1–3&#x27;);state=create(level);keys={};},input,act,step,draw,getState:()=&gt;structuredClone(state),reset:()=&gt;{state=create(state.level);keys={};},algorithms:{shortest,neighbors,fourWin,flips,rng}};
+}
+
+
+// Browser adapter: the engine stays independent of DOM, animation and storage.
+const canvas=document.querySelector(&#x27;#canvas&#x27;),context=canvas.getContext(&#x27;2d&#x27;);
+const model=makeArcade(CONFIG);
+let running=false,frameId=0,previous=0;
+function render(){
+ model.draw(context);const state=model.getState();
+ const message=`Stage ${state.level+1}/3 · ${state.phase} · score ${state.score}. ${state.note||&#x27;&#x27;}`;
+ if(document.querySelector(&#x27;#message&#x27;).textContent!==message)document.querySelector(&#x27;#message&#x27;).textContent=message;
+ document.querySelector(&#x27;#state&#x27;).textContent=JSON.stringify(state,null,2);
+ document.querySelector(&#x27;#pause&#x27;).disabled=!running;
+ document.querySelector(&#x27;#start&#x27;).disabled=running||state.phase!==&#x27;playing&#x27;;
+ document.querySelector(&#x27;#next&#x27;).disabled=state.phase!==&#x27;cleared&#x27;;
+ document.querySelector(&#x27;#stage&#x27;).value=state.level;
+}
+function stop(){running=false;cancelAnimationFrame(frameId);previous=0;for(const key of [&#x27;left&#x27;,&#x27;right&#x27;,&#x27;up&#x27;,&#x27;down&#x27;,&#x27;fire&#x27;,&#x27;special&#x27;])model.input(key,false);render();}
+function advance(seconds){
+ if(!Number.isFinite(seconds)||seconds&lt;0||seconds&gt;20)throw Error(&#x27;Advance 0–20 seconds at a time&#x27;);
+ let remaining=seconds;while(remaining&gt;1e-9){const dt=Math.min(1/120,remaining);model.step(dt);remaining-=dt;if(model.getState().phase!==&#x27;playing&#x27;)break;}
+ render();
+}
+function frame(time){
+ if(!running)return;if(previous)advance(Math.min(.05,(time-previous)/1000));previous=time;
+ if(model.getState().phase!==&#x27;playing&#x27;){stop();return;}frameId=requestAnimationFrame(frame);
+}
+function act(action){model.act(action);render();}
+document.querySelector(&#x27;#start&#x27;).onclick=()=&gt;{if(running||model.getState().phase!==&#x27;playing&#x27;)return;running=true;previous=0;render();frameId=requestAnimationFrame(frame);};
+document.querySelector(&#x27;#pause&#x27;).onclick=stop;
+document.querySelector(&#x27;#restart&#x27;).onclick=()=&gt;{stop();model.reset();render();};
+document.querySelector(&#x27;#next&#x27;).onclick=()=&gt;{stop();model.act(&#x27;next&#x27;);render();};
+document.querySelector(&#x27;#stage&#x27;).onchange=event=&gt;{const level=Number(event.target.value);stop();model.loadLevel(level);render();};
+for(const button of document.querySelectorAll(&#x27;[data-action]&#x27;)){
+ button.onclick=()=&gt;act(button.dataset.action);
+ // Holding a movement control is optional; a click remains an ordinary action.
+ if([&#x27;arena&#x27;,&#x27;platform&#x27;,&#x27;physics&#x27;].includes(CONFIG.family)&amp;&amp;[&#x27;left&#x27;,&#x27;right&#x27;,&#x27;up&#x27;,&#x27;down&#x27;].includes(button.dataset.action)){
+  button.onpointerdown=()=&gt;model.input(button.dataset.action,true);
+  const release=()=&gt;model.input(button.dataset.action,false);button.onpointerup=release;button.onpointerleave=release;button.onpointercancel=release;
+ }
+}
+function keyAction(event){
+ const raw={ArrowLeft:&#x27;left&#x27;,a:&#x27;left&#x27;,ArrowRight:&#x27;right&#x27;,d:&#x27;right&#x27;,ArrowUp:&#x27;up&#x27;,w:&#x27;up&#x27;,ArrowDown:&#x27;down&#x27;,s:&#x27;down&#x27;,&#x27; &#x27;:&#x27;fire&#x27;,e:&#x27;special&#x27;,z:&#x27;jump&#x27;}[event.key];
+ if(CONFIG.family===&#x27;platform&#x27;&amp;&amp;(event.key===&#x27; &#x27;||event.key===&#x27;ArrowUp&#x27;||event.key===&#x27;w&#x27;))return &#x27;jump&#x27;;return raw;
+}
+canvas.addEventListener(&#x27;keydown&#x27;,event=&gt;{
+ const action=keyAction(event);if(!action)return;event.preventDefault();model.input(action,true);
+ if(!event.repeat||[&#x27;puzzle&#x27;,&#x27;strategy&#x27;].includes(CONFIG.family)&amp;&amp;[&#x27;left&#x27;,&#x27;right&#x27;,&#x27;up&#x27;,&#x27;down&#x27;].includes(action))act(action);
+});
+canvas.addEventListener(&#x27;keyup&#x27;,event=&gt;{const action=keyAction(event);if(action){event.preventDefault();model.input(action,false);}});
+canvas.addEventListener(&#x27;blur&#x27;,()=&gt;{for(const action of [&#x27;left&#x27;,&#x27;right&#x27;,&#x27;up&#x27;,&#x27;down&#x27;,&#x27;fire&#x27;,&#x27;special&#x27;])model.input(action,false);});
+canvas.addEventListener(&#x27;pointerdown&#x27;,event=&gt;{
+ const bounds=canvas.getBoundingClientRect(),x=Math.max(0,Math.min(479.99,(event.clientX-bounds.left)*480/bounds.width)),y=Math.max(0,Math.min(319.99,(event.clientY-bounds.top)*320/bounds.height));canvas.focus();
+ if(CONFIG.family===&#x27;arena&#x27;)act({type:&#x27;aim&#x27;,x,y});
+ if(CONFIG.family===&#x27;strategy&#x27;){const state=model.getState(),col=Math.floor(x/(480/state.w)),row=Math.max(0,Math.min(state.h-1,Math.floor((y-35)/(280/state.h))));act({type:&#x27;select&#x27;,index:row*state.w+col});}
+});
+window.addEventListener(&#x27;blur&#x27;,stop);
+// Tests invoke real engine input and time advancement; they cannot assign game state.
+window.canvasGame={act,input:(a,p)=&gt;model.input(a,p),advance,getState:()=&gt;model.getState(),reset:()=&gt;{stop();model.reset();render();},loadLevel:level=&gt;{stop();model.loadLevel(level);render();}};
+render();
+</code></pre><details><summary>HTML controls and scene</summary><pre><code>&lt;h1&gt;Projectile hoop challenge&lt;/h1&gt;&lt;p&gt;Aim with Left/Right, change power with Up/Down, then Fire. A downward pass through the hoop scores. Special resets the shot. Three stages share the physical contract.&lt;/p&gt;&lt;canvas id=&quot;canvas&quot; width=&quot;480&quot; height=&quot;320&quot; tabindex=&quot;0&quot; aria-label=&quot;Projectile hoop challenge game world&quot; aria-describedby=&quot;message&quot;&gt;Canvas 2D is required. Read the source lesson for a text explanation.&lt;/canvas&gt;&lt;p class=&quot;hint&quot;&gt;Focus the board for keyboard control. Arrows/WASD: movement or cursor. Space: primary action (Jump for platformers). E: secondary action. Timed games start paused.&lt;/p&gt;&lt;div aria-label=&quot;Game actions&quot;&gt;&lt;button type=&quot;button&quot; data-action=&quot;left&quot;&gt;Aim left / paddle left&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;right&quot;&gt;Aim right / paddle right&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;up&quot;&gt;More power / tilt up&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;down&quot;&gt;Less power / tilt down&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;fire&quot;&gt;Launch&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;special&quot;&gt;Reset shot&lt;/button&gt;&lt;/div&gt;&lt;div &gt;&lt;button type=&quot;button&quot; id=&quot;start&quot;&gt;Start simulation&lt;/button&gt;&lt;button type=&quot;button&quot; id=&quot;pause&quot;&gt;Pause&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;stagebar&quot;&gt;&lt;label for=&quot;stage&quot;&gt;Practice stage&lt;/label&gt;&lt;select id=&quot;stage&quot;&gt;&lt;option value=&quot;0&quot;&gt;Stage 1&lt;/option&gt;&lt;option value=&quot;1&quot;&gt;Stage 2&lt;/option&gt;&lt;option value=&quot;2&quot;&gt;Stage 3&lt;/option&gt;&lt;/select&gt;&lt;button id=&quot;next&quot; type=&quot;button&quot; disabled&gt;Next stage&lt;/button&gt;&lt;button id=&quot;restart&quot; type=&quot;button&quot;&gt;Restart stage&lt;/button&gt;&lt;/div&gt;&lt;p id=&quot;message&quot; role=&quot;status&quot; aria-live=&quot;polite&quot;&gt;&lt;/p&gt;&lt;details&gt;&lt;summary&gt;Inspect actual world state&lt;/summary&gt;&lt;pre id=&quot;state&quot;&gt;&lt;/pre&gt;&lt;/details&gt;</code></pre></details><h2>Experiment and build</h2><ol><li>Play a round, then Pause and inspect actual world state.</li><li>Locate CONFIG, the selected family, the mode-specific action/update branch and its drawing branch.</li><li>Change one rule, Run preview, and reproduce the same action.</li><li>Load starter to work on an active incomplete makeArcade contract. The inactive makeArcadeReference is a study aid, not a hidden running solution.</li><li>Implement the relevant input, step, drawing and reset behavior. Restore finished code is the complete answer.</li></ol><h2>Test actual behavior</h2><p>These are real feature scenarios. They do not claim to prove every strategy or complete every stage. The test adapter invokes actual input and simulated time without replacing state:</p><pre><code>for(let i=0;i&lt;7;i++)g.act(&#x27;up&#x27;);g.act(&#x27;right&#x27;);g.act(&#x27;fire&#x27;);g.advance(1.4);ok(state().phase===&#x27;cleared&#x27;,&#x27;335-power 45-degree arc enters the hoop descending&#x27;);ok(state().ball.vy&gt;0,&#x27;Scoring ball is descending&#x27;);
+const pixels=document.querySelector(&#x27;#canvas&#x27;).getContext(&#x27;2d&#x27;).getImageData(0,0,480,320).data;ok(pixels.some((v,i)=&gt;i%4!==3&amp;&amp;v&lt;140),&#x27;Renderer draws real scene geometry&#x27;);g.reset();ok(state().phase===&#x27;playing&#x27;&amp;&amp;state().time===0,&#x27;Restart clears stage time and phase&#x27;);g.loadLevel(2);ok(state().level===2,&#x27;Practice selector loads the actual third stage&#x27;);g.loadLevel(0);</code></pre><h2>Debugging and professional caution</h2><p>An overlap test alone cannot distinguish entry direction.</p><p>Inspect the first state transition that differs from your prediction. Check units, contact boundaries, update order and repeated input. Verify pause and reset before relying on a long play session.</p><h2>Three graduated hints</h2><details><summary>Hint 1: identify ownership</summary><p>Gravity changes vertical speed continuously. The hoop requires an entry window and a descending velocity to distinguish a made shot from an upward crossing. Name the state field and function responsible for your change.</p></details><details><summary>Hint 2: isolate the rule</summary><p>Keep input, state update and drawing separate. Put the changed rule into a small function before changing several branches.</p></details><details><summary>Hint 3: force the boundary</summary><p>An overlap test alone cannot distinguish entry direction. Add an independent scenario that would fail if this mistake were introduced.</p></details><h2>Explain, reflect and extend</h2><p>Trace one input through a rule, a state transition and a visible result. Explain why an invalid action is rejected, what persists between stages and what restart clears.</p><p><strong>Independent challenge:</strong> Detect swept rim contacts and add an adjustable hoop location.</p><h2>Assessment rubric</h2><ul><li>The supplied feature checks pass against current source.</li><li>A new independently chosen test verifies the extension and a failure case.</li><li>You manually verify the goal and loss conditions in all three practice stages.</li><li>You explain the game-family architecture and the limitation above.</li><li>You verify keyboard controls, pause, reset, readable feedback and focus.</li></ul><p><a class="button primary" href="../#project-026">Build this game</a></p><p><a href="../library.html">Browse all advanced projects</a></p></main></body></html>
